@@ -66,7 +66,7 @@
     sun.target.position.setFromMatrixPosition(place);
     layer.three.getScene().add(sun, sun.target, new THREE.AmbientLight(0xffffff, 0.8));
 
-    const rows = await readGeomesh("dish-web.parquet");
+    const rows = await readGeomesh("dish-web.parquet", { images: "dish-images.parquet" });
     const parts = rows.map((row) => new THREE.Group().add(...row.mesh.primitives.map(toThree)));
     parts.forEach((part) => (part.matrixAutoUpdate = false));
     layer.three.getScene().add(...parts);
@@ -80,16 +80,22 @@
     window.isReady = () => map.areTilesLoaded();
   });
 
-  function toThree({ positions, normals, indices, material }) {
+  function toThree({ positions, normals, indices, texcoord_0, material }) {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     geometry.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
     geometry.setIndex(new THREE.BufferAttribute(indices, 1));
     const [r, g, b, alpha] = material?.base_color ?? [1, 1, 1, 1];
     const color = new THREE.Color(r, g, b);
-    return new THREE.Mesh(
-      geometry,
-      new THREE.MeshStandardMaterial({ color, opacity: alpha, transparent: alpha < 1 }),
-    );
+    const made = new THREE.MeshStandardMaterial({ color, opacity: alpha, transparent: alpha < 1 });
+    const image = material?.base_color_texture?.url;
+    if (image) {
+      geometry.setAttribute("uv", new THREE.BufferAttribute(texcoord_0, 2));
+      made.map = new THREE.TextureLoader().load(image, () => map.triggerRepaint());
+      made.map.colorSpace = THREE.SRGBColorSpace;
+      made.map.flipY = false; // as in glTF, 0, 0 is the top left corner
+      made.map.wrapS = made.map.wrapT = THREE.RepeatWrapping;
+    }
+    return new THREE.Mesh(geometry, made);
   }
 </script>
