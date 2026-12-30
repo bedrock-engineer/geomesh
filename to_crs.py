@@ -29,7 +29,8 @@ mesh = table[position].combine_chunks()
 column_major = mesh.field("matrix").flatten().to_numpy()
 matrices = column_major.reshape(-1, 4, 4).swapaxes(1, 2).copy()
 
-old = CRS.from_json_dict(json.loads(field.metadata[b"ARROW:extension:metadata"])["crs"])
+about = json.loads(field.metadata[b"ARROW:extension:metadata"])
+old = CRS.from_json_dict(about["crs"])
 transformer = Transformer.from_crs(old, crs, always_xy=True, only_best=True)
 
 
@@ -49,5 +50,5 @@ matrices[:, :3, 3] = moved(origins)
 flat = pa.array(matrices.swapaxes(1, 2).ravel())
 mesh = pa.StructArray.from_arrays([pa.FixedSizeListArray.from_arrays(flat, 16), mesh.field("primitives")],
                                   fields=list(mesh.type), mask=mesh.is_null())
-metadata = {**field.metadata, b"ARROW:extension:metadata": json.dumps({"crs": crs.to_json_dict()}).encode()}
+metadata = {**field.metadata, b"ARROW:extension:metadata": json.dumps({**about, "crs": crs.to_json_dict()}).encode()}
 pq.write_table(table.set_column(position, field.with_metadata(metadata), mesh), target)

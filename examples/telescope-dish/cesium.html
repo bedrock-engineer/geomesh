@@ -22,7 +22,7 @@
 
   viewer.clock.currentTime = Cesium.JulianDate.fromIso8601("2026-12-30T10:00:00+11:00"); // for the sun
 
-  const rows = await readGeomesh("dish-web.parquet");
+  const rows = await readGeomesh("dish-web.parquet", { images: "dish-images.parquet" });
   const parts = rows.map((row) => row.mesh.primitives.map(toCesium)); // a list of primitives per row
   parts.flat().forEach((primitive) => viewer.scene.primitives.add(primitive));
   pointDish(rows, (matrices) =>
@@ -31,12 +31,17 @@
     ),
   );
 
-  function toCesium({ positions, normals, indices, material }) {
+  function toCesium({ positions, normals, indices, texcoord_0, material }) {
     const { ComponentDatatype, GeometryAttribute } = Cesium;
     const color = new Cesium.Color(...(material?.base_color ?? [1, 1, 1, 1]).map(toSrgb));
+    const image = material?.base_color_texture?.url;
     return new Cesium.Primitive({
       asynchronous: false,
-      appearance: new Cesium.PerInstanceColorAppearance({ translucent: color.alpha < 1 }),
+      appearance: image
+        ? new Cesium.MaterialAppearance({
+            material: Cesium.Material.fromType("Image", { image, color }), translucent: false,
+          })
+        : new Cesium.PerInstanceColorAppearance({ translucent: color.alpha < 1 }),
       geometryInstances: new Cesium.GeometryInstance({
         attributes: { color: Cesium.ColorGeometryInstanceAttribute.fromColor(color) },
         geometry: new Cesium.Geometry({
@@ -47,6 +52,12 @@
             }),
             normal: new GeometryAttribute({
               componentDatatype: ComponentDatatype.FLOAT, componentsPerAttribute: 3, values: normals,
+            }),
+            ...(image && {
+              st: new GeometryAttribute({
+                componentDatatype: ComponentDatatype.FLOAT, componentsPerAttribute: 2,
+                values: texcoord_0.map((value, i) => (i % 2 ? 1 - value : value)), // CesiumJS counts from the bottom
+              }),
             }),
           },
           indices,

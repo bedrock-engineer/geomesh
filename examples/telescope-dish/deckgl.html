@@ -57,7 +57,7 @@
   // deck.gl wants meters to the east, north and up of a point
   const origin = [148.9819, -35.39847, 655 + geoidHeight];
   const toLocal = Ellipsoid.WGS84.eastNorthUpToFixedFrame(Ellipsoid.WGS84.cartographicToCartesian(origin)).invert();
-  const rows = await readGeomesh("dish-web.parquet");
+  const rows = await readGeomesh("dish-web.parquet", { images: "dish-images.parquet" });
   const shapes = rows.map((row) => row.mesh.primitives.map(toDeck));
   pointDish(rows, (matrices) => {
     const parts = matrices.flatMap((matrix, i) =>
@@ -77,13 +77,19 @@
     viewer.setProps({ layers: [terrain, map, ...parts] });
   });
 
-  function toDeck({ positions, normals, indices, material }) {
+  function toDeck({ positions, normals, indices, texcoord_0, material }) {
     const color = material?.base_color ?? [1, 1, 1, 1];
     return {
       mesh: {
-        attributes: { positions: { value: positions, size: 3 }, normals: { value: normals, size: 3 } },
+        attributes: {
+          positions: { value: positions, size: 3 },
+          normals: { value: normals, size: 3 },
+          ...(texcoord_0 && { texCoords: { value: texcoord_0, size: 2 } }),
+        },
         indices: { value: indices, size: 1 },
       },
+      texture: material?.base_color_texture?.url,
+      textureParameters: { addressModeU: "repeat", addressModeV: "repeat" },
       getColor: color.map((value, i) => 255 * (i === 3 ? value : value ** (1 / 2.2))),
     };
   }
