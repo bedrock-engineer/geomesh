@@ -29,6 +29,8 @@ struct
 
 The names and meanings come from [glTF](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html): `matrix` is that of a node, and `primitives` are those of a mesh, with one per material. glTF has no CRS, and that's what geomesh adds.
 
+A row is what glTF calls a node, but its matrix goes straight to the CRS instead of to a parent. So a row keeps its place when you filter the table. A tree can go in a column of its own, such as `parent_id`.
+
 The CRS is in the extension metadata, for the whole column, as in [GeoArrow](https://geoarrow.org/extension-types.html):
 
 ```json
@@ -59,9 +61,13 @@ The CRS is in the extension metadata, for the whole column, as in [GeoArrow](htt
 - A row without a mesh is null.
 - Two equal shapes should have exactly the same `primitives`. Then a viewer can draw them from one copy.
 
+**Your own data**
+
+- Only this spec adds fields to the mesh. Your own data goes in columns next to it.
+
 **Reading**
 
-- Find fields by name, and skip fields you don't know. A later version can then add some, such as texture coordinates.
+- Find fields by name, and skip fields you don't know. A later version of this spec can then add some, such as texture coordinates.
 - Accept every Arrow list type, such as `large_list`.
 
 ## Write one
@@ -121,6 +127,7 @@ For other tools, export it:
 ## Examples
 
 - [Telescope dish](https://bedrock-engineer.github.io/geomesh/examples/telescope-dish/): parts that turn by changing only their matrices ([source](https://github.com/bedrock-engineer/geomesh/tree/main/examples/telescope-dish))
+- [3D BAG](https://bedrock-engineer.github.io/geomesh/examples/3d-bag/): 2,315 buildings with a footprint, a geomesh and properties, to color and click ([source](https://github.com/bedrock-engineer/geomesh/tree/main/examples/3d-bag))
 
 ## Inspiration
 

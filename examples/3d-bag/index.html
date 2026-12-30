@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D BAG as a table with geomeshes</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 0; padding: 1rem }
+  main { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(480px, 100%), 1fr)) }
+  figure { margin: 0 }
+  iframe { border: 0; width: 100%; height: 60vh }
+  #legend span { display: inline-block; line-height: 1.2; border-left: 1em solid; margin-right: 1em; padding-left: .4em }
+</style>
+<h1>3D BAG as a table with geomeshes</h1>
+<p>2,315 buildings in Eindhoven, one per row, read from Parquet. The color is the year a building was built: <span id="legend"></span></p>
+<p><output id="selected">Click a building to see its row.</output></p>
+<main>
+  <figure><figcaption>CesiumJS</figcaption><iframe src="cesium.html"></iframe></figure>
+  <figure><figcaption>MapLibre</figcaption><iframe src="maplibre.html"></iframe></figure>
+  <figure><figcaption>deck.gl</figcaption><iframe src="deckgl.html"></iframe></figure>
+  <figure><figcaption>kijkdoos</figcaption><iframe src="kijkdoos.html"></iframe></figure>
+</main>
+<p>Buildings: <a href="https://docs.3dbag.nl/en/copyright">3DBAG by 3D geoinformation research group and 3DGI</a> (CC BY 4.0)</p>
+<script type="module">
+  import { PERIODS } from "./bag.js";
+
+  for (const { name, color } of PERIODS) {
+    const item = document.createElement("span");
+    item.textContent = name;
+    item.style.borderColor = color;
+    document.getElementById("legend").append(item);
+  }
+  addEventListener("message", ({ data }) => {
+    if (data.select === undefined) return;
+    const { year, roof_type, volume } = data.row;
+    document.getElementById("selected").textContent = data.select
+      ? `${data.select}: built in ${year}, ${roof_type} roof, ${Math.round(volume)} m³`
+      : "Click a building to see its row.";
+    for (const frame of document.querySelectorAll("iframe")) {
+      frame.contentWindow.postMessage({ select: data.select });
+    }
+  });
+</script>
+</html>

@@ -1,0 +1,128 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>3D BAG in deck.gl</title>
+<style>
+  html, body { height: 100%; margin: 0 }
+  #credits { background: #fffc; bottom: 0; font: 12px sans-serif; padding: 4px; position: fixed; right: 0 }
+</style>
+<div id="credits">Buildings: 3DBAG · Map: © OpenStreetMap contributors · Terrain: Mapterhorn</div>
+<script src="https://unpkg.com/deck.gl@10.0.0/dist.min.js"></script>
+<script type="module">
+  import { Ellipsoid } from "https://esm.sh/@math.gl/geospatial@4.1.0";
+  import { mergeRows, readGeomesh } from "../../geomesh.js";
+  import { COLUMNS, shareSelection, vertexColors } from "./bag.js";
+
+  const {
+    AmbientLight, BitmapLayer, Deck, DirectionalLight, LightingEffect, MapView, SimpleMeshLayer, TerrainLayer,
+    TileLayer, _TerrainExtension: TerrainExtension,
+  } = deck;
+
+  const geoidHeight = 43.92; // the table has heights above the ellipsoid, the terrain above sea level
+  const terrain = new TerrainLayer({
+    id: "terrain",
+    elevationData: "https://tiles.mapterhorn.com/{z}/{x}/{y}.webp",
+    elevationDecoder: { rScaler: 256, gScaler: 1, bScaler: 1 / 256, offset: geoidHeight - 32768 },
+    maxZoom: 14,
+    operation: "terrain+draw", // the map is drawn on it
+    color: [242, 239, 233],
+    material: false,
+  });
+  const map = new TileLayer({
+    id: "map",
+    data: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    maxZoom: 19,
+    zRange: [50, 80], // the ground here, to pick the right zoom level
+    extensions: [new TerrainExtension()],
+    renderSubLayers: ({ data, tile, ...props }) => {
+      const [[west, south], [east, north]] = tile.boundingBox;
+      return new BitmapLayer(props, { data: null, image: data, bounds: [west, south, east, north] });
+    },
+  });
+  const viewer = new Deck({
+    views: new MapView({ maxPitch: 85, farZMultiplier: 3 }),
+    initialViewState: {
+      longitude: 5.46015, latitude: 51.44648, position: [0, 0, 63],
+      zoom: 15.6, pitch: 60, bearing: -20, maxPitch: 85,
+    },
+    controller: true,
+    layers: [terrain, map],
+    effects: [
+      new LightingEffect({
+        ambient: new AmbientLight({ intensity: 1 }),
+        sun: new DirectionalLight({ direction: [0.6, 0.6, -1], intensity: 1.4 }),
+      }),
+    ],
+  });
+
+  // deck.gl wants meters to the east, north and up of a point
+  const origin = [5.46015, 51.44648, 63];
+  const toLocal = Ellipsoid.WGS84.eastNorthUpToFixedFrame(Ellipsoid.WGS84.cartographicToCartesian(origin)).invert();
+  const rows = await readGeomesh("bag-web.parquet", { columns: COLUMNS });
+  const { positions, normals, indices, rowOf } = mergeRows(rows, toLocal);
+  const select = shareSelection(paint);
+  viewer.setProps({ onClick: ({ x, y }) => select(rowAt(x, y)) });
+  paint();
+
+  function paint(id) {
+    const colors = vertexColors(rows, rowOf, id, (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255));
+    const buildings = new SimpleMeshLayer({
+      id: "buildings",
+      data: [0], // one row, because the buildings are merged
+      getPosition: [0, 0, 0],
+      getColor: [255, 255, 255], // times the colors of the mesh
+      coordinateSystem: "meter-offsets",
+      coordinateOrigin: origin,
+      mesh: {
+        attributes: {
+          positions: { value: positions, size: 3 },
+          normals: { value: normals, size: 3 },
+          colors: { value: colors, size: 3 },
+        },
+        indices: { value: indices, size: 1 },
+      },
+    });
+    viewer.setProps({ layers: [terrain, map, buildings] });
+  }
+
+  /** The building at a point of the screen. deck.gl's own picking gives a layer's row, so here all of them. */
+  function rowAt(x, y) {
+    const [viewport] = viewer.getViewports();
+    const [from, to] = [300, 0].map((up) => {
+      const [longitude, latitude] = viewport.unproject([x, y], { targetZ: origin[2] + up });
+      const metersPerDegree = 111_320;
+      return [
+        (longitude - origin[0]) * metersPerDegree * Math.cos((origin[1] * Math.PI) / 180),
+        (latitude - origin[1]) * metersPerDegree,
+        up,
+      ];
+    });
+    const direction = to.map((value, axis) => value - from[axis]);
+    let nearest = Infinity;
+    let row;
+    for (let i = 0; i < indices.length; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => positions.subarray(3 * indices[i + k], 3 * indices[i + k] + 3));
+      const distance = distanceTo(a, b, c, from, direction);
+      if (distance < nearest) {
+        nearest = distance;
+        row = rows[rowOf[indices[i]]];
+      }
+    }
+    return row;
+  }
+
+  /** Along a ray to a triangle, or infinity when it misses (Möller and Trumbore). */
+  function distanceTo(a, b, c, from, direction) {
+    const minus = (p, q) => [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
+    const dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+    const cross = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+    const [ab, ac, toRay] = [minus(b, a), minus(c, a), minus(from, a)];
+    const across = cross(direction, ac);
+    const scale = 1 / dot(ab, across);
+    const u = dot(toRay, across) * scale;
+    const other = cross(toRay, ab);
+    const v = dot(direction, other) * scale;
+    return u >= 0 && v >= 0 && u + v <= 1 ? dot(ac, other) * scale : Infinity;
+  }
+
+  window.isReady = () => map.isLoaded;
+</script>

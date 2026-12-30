@@ -34,7 +34,10 @@ transformer = Transformer.from_crs(old, crs, always_xy=True, only_best=True)
 
 
 def moved(points):
-    return np.stack(transformer.transform(*np.moveaxis(points, -1, 0)), axis=-1)
+    result = np.stack(transformer.transform(*np.moveaxis(points, -1, 0)), axis=-1)
+    if not np.isfinite(result).all():
+        sys.exit("PROJ can't make this step. It probably misses a grid for the heights: see `pyproj sync --help`")
+    return result
 
 
 origins = matrices[:, :3, 3].copy()

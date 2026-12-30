@@ -1,0 +1,98 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>3D BAG in MapLibre</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6.23.1/dist/maplibre-gl.css">
+<style>html, body, #map { height: 100%; margin: 0 }</style>
+<div id="map"></div>
+<script src="https://cdn.jsdelivr.net/npm/proj4@2.22.0/dist/proj4.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js"></script>
+<script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+      "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+      "3d-tiles-renderer": "https://cdn.jsdelivr.net/npm/3d-tiles-renderer@0.5.4/build/index.three.js",
+      "3d-tiles-renderer/plugins": "https://cdn.jsdelivr.net/npm/3d-tiles-renderer@0.5.4/build/index.plugins.js",
+      "maplibre-gl": "https://unpkg.com/maplibre-gl@6.23.1/dist/maplibre-gl.mjs",
+      "proj4": "https://cdn.jsdelivr.net/npm/maplibre-gl-three@3.1.0/dist/type-wrappers/proj4-wrapper.js",
+      "geotiff": "https://cdn.jsdelivr.net/npm/maplibre-gl-three@3.1.0/dist/type-wrappers/geotiff-wrapper.js",
+      "maplibre-gl-three": "https://cdn.jsdelivr.net/npm/maplibre-gl-three@3.1.0/dist/maplibre-gl-three.js"
+    }
+  }
+</script>
+<script type="module">
+  import { Map } from "maplibre-gl";
+  import { ThreeDManager } from "maplibre-gl-three";
+  import * as THREE from "three";
+  import { mergeRows, readGeomesh } from "../../geomesh.js";
+  import { COLUMNS, shareSelection, vertexColors } from "./bag.js";
+
+  const center = [5.46015, 51.44648];
+  const map = new Map({
+    container: "map",
+    center,
+    zoom: 15.6,
+    pitch: 60,
+    maxPitch: 85,
+    bearing: -20,
+    terrainSkirtLength: "none",
+    canvasContextAttributes: { antialias: true },
+    style: {
+      version: 8,
+      terrain: { source: "mapterhorn" },
+      sources: {
+        mapterhorn: { type: "raster-dem", url: "https://tiles.mapterhorn.com/tilejson.json" },
+        osm: {
+          type: "raster", tileSize: 256, maxzoom: 19,
+          tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+          attribution: "© OpenStreetMap contributors",
+        },
+      },
+      layers: [{ id: "osm", type: "raster", source: "osm" }],
+    },
+  });
+
+  map.on("load", async () => {
+    const manager = new ThreeDManager();
+    await manager.init();
+    const layer = manager.createLayer();
+    map.addLayer(layer);
+
+    const place = manager.getEcefMatrix({ point: center, height: 0 });
+    const sun = new THREE.DirectionalLight(0xffffff, 2.5);
+    sun.position.set(-60, 100, 60).applyMatrix4(place); // metres to the east, up, and to the south
+    sun.target.position.setFromMatrixPosition(place);
+    layer.three.getScene().add(sun, sun.target, new THREE.AmbientLight(0xffffff, 0.8));
+
+    const rows = await readGeomesh("bag-web.parquet", { columns: COLUMNS });
+    const origin = rows[0].mesh.matrix.slice(12, 15);
+    const toLocal = new THREE.Matrix4().makeTranslation(...origin).invert();
+    const { positions, normals, indices, rowOf } = mergeRows(rows, toLocal.elements);
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
+    geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+    const buildings = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ vertexColors: true }));
+    buildings.position.set(...origin);
+    layer.three.getScene().add(buildings);
+
+    const select = shareSelection(paint);
+    const raycaster = new THREE.Raycaster();
+    map.on("click", ({ point }) => {
+      const { clientWidth, clientHeight } = map.getCanvas();
+      const onScreen = new THREE.Vector2((2 * point.x) / clientWidth - 1, 1 - (2 * point.y) / clientHeight);
+      raycaster.setFromCamera(onScreen, layer.three.getCamera());
+      const [hit] = raycaster.intersectObject(buildings);
+      select(hit && rows[rowOf[hit.face.a]]);
+    });
+    paint();
+    window.isReady = () => map.areTilesLoaded();
+
+    function paint(id) {
+      const colors = vertexColors(rows, rowOf, id, (color) => new THREE.Color(color).toArray());
+      geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+      map.triggerRepaint();
+    }
+  });
+</script>

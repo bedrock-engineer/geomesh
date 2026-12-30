@@ -1,4 +1,5 @@
 // Points the dish: only the matrices of the parts that turn change, never the triangles.
+import { multiply } from "../../geomesh.js";
 
 /** Calls `move` with a matrix per row, now and each time the start page sends other angles. */
 export function pointDish(rows, move) {
@@ -22,13 +23,6 @@ function turned(rows, azimuth, elevation) {
   turnPart("elevation", 2, 90 - elevation);
   turnPart("azimuth", 1, 180 - azimuth); // parked, its front is to the south
   return matrices;
-}
-
-/** Of two 4x4 matrices, column by column. */
-export function multiply(a, b) {
-  return Array.from({ length: 16 }, (_, i) =>
-    [0, 1, 2, 3].reduce((sum, k) => sum + a[4 * k + (i % 4)] * b[4 * (i >> 2) + k], 0),
-  );
 }
 
 function rotationAround([px, py, pz], axis, degrees) {
