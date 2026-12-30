@@ -12,11 +12,11 @@ python -m http.server --directory ../..
 
 `bag.parquet` is in RD New with NAP heights, and `bag-web.parquet` has the same meshes in earth-centered coordinates. For that, `to_crs.py` needs PROJ's grids for the Netherlands: run `pyproj sync --source-id nl_nsgi` once. The footprint makes both files normal GeoParquet.
 
-A viewer is slow with thousands of small meshes, so every page draws the buildings as one. What differs is who merges them, and how a click finds its row:
+Viewers are slow when they draw thousands of small meshes one by one. So every page merges the meshes of all 2,315 buildings into one large mesh. The four pages differ in which code does the merging, and in how they find the table row of the building you click:
 
-| Viewer | Merges the buildings | Finds the row of a click |
+| Viewer | Code that merges the meshes | Code that finds the clicked building |
 | --- | --- | --- |
-| CesiumJS | itself, in a `Primitive` | itself, by the `id` of an instance |
-| MapLibre | `mergeRows` in [`geomesh.js`](../../geomesh.js) | a three.js `Raycaster` |
-| deck.gl | `mergeRows` in [`geomesh.js`](../../geomesh.js) | code in the page, because all buildings are one row to deck.gl |
-| kijkdoos | itself, in `addModel` | itself, by the `id` of a part |
+| CesiumJS | CesiumJS, in a `Primitive` | CesiumJS, with `scene.pick` |
+| MapLibre | `mergeRows` in [`geomesh.js`](../../geomesh.js) | three.js, with a `Raycaster` |
+| deck.gl | `mergeRows` in [`geomesh.js`](../../geomesh.js) | `rowAt` in [`deckgl.html`](deckgl.html), because deck.gl can only tell that you clicked the merged mesh |
+| kijkdoos | kijkdoos, in `addModel` | kijkdoos, with its `select` event |
