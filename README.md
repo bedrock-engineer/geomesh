@@ -18,4 +18,4 @@ There is no package. The spec is in [`spec.md`](docs/src/content/docs/spec.md), 
 
 ---
 
-Made by [Bedrock.engineer](https://bedrock.engineer). Questions or ideas? [Open an issue](https://github.com/bedrock-engineer/geomesh/issues). Licensed under [Apache-2.0](LICENSE).
+Started by [Bedrock.engineer](https://bedrock.engineer). Questions or ideas? [Open an issue](https://github.com/bedrock-engineer/geomesh/issues). Licensed under [Apache-2.0](LICENSE).

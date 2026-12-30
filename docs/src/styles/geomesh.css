@@ -1,18 +1,3 @@
-/* Bedrock.engineer's font and colors, on Starlight's theme. */
-:root {
-  --sl-font: "IBM Plex Sans", sans-serif;
-  --sl-font-mono: "IBM Plex Mono", monospace;
-  --sl-color-accent-low: oklch(25.8% 0.0218 140.8);
-  --sl-color-accent: oklch(56.2% 0.0594 140.8);
-  --sl-color-accent-high: oklch(81.1% 0.0594 140.8);
-}
-
-:root[data-theme="light"] {
-  --sl-color-accent-low: oklch(92.5% 0.035 140.8);
-  --sl-color-accent: oklch(47% 0.0594 140.8);
-  --sl-color-accent-high: oklch(30.4% 0.0323 140.8);
-}
-
 /* The pages with viewers have no "On this page" list, so the viewers can use its space. */
 html:not([data-has-toc]) {
   --sl-content-width: 68rem;

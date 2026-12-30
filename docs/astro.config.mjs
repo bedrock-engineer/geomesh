@@ -19,7 +19,7 @@ fs.cpSync(fromHere("../examples"), fromHere("./public/examples"), {
   filter: (file) => !/\.(py|md)$|__pycache__/.test(file),
 });
 fs.copyFileSync(fromHere("../geomesh.js"), fromHere("./public/geomesh.js"));
-fs.copyFileSync(fromHere("./src/assets/bedrock.svg"), fromHere("./public/favicon.svg"));
+fs.copyFileSync(fromHere("./src/assets/favicon.svg"), fromHere("./public/favicon.svg"));
 
 // Pages link to each other as files ([The rules](spec.md#rules)), which also works on GitHub.
 // This turns those links into the site's URLs.
@@ -42,15 +42,7 @@ export default defineConfig({
     starlight({
       title: "geomesh",
       description: "A 3D mesh with a CRS, as a column type for Arrow and Parquet.",
-      logo: { src: "./src/assets/bedrock.svg", alt: "" },
-      customCss: [
-        "@fontsource/ibm-plex-sans/400.css",
-        "@fontsource/ibm-plex-sans/400-italic.css",
-        "@fontsource/ibm-plex-sans/600.css",
-        "@fontsource/ibm-plex-sans/700.css",
-        "@fontsource/ibm-plex-mono/400.css",
-        "./src/styles/geomesh.css",
-      ],
+      customCss: ["./src/styles/geomesh.css"],
       plugins: [starlightLinksValidator()],
       social: [{ icon: "github", label: "GitHub", href: REPO }],
       editLink: { baseUrl: `${REPO}/edit/main/docs/` },
