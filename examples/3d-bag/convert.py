@@ -100,7 +100,7 @@ rows = [{"id": b["id"], **{name: b[key] for key, name in PROPERTIES.items()},
         for b in buildings if b["id"] in solids]
 
 crs = RD_NAP.to_json_dict()
-extension = {"ARROW:extension:name": "bedrock.geomesh", "ARROW:extension:metadata": json.dumps({"crs": crs})}
+extension = {"ARROW:extension:name": "geomesh.mesh", "ARROW:extension:metadata": json.dumps({"crs": crs})}
 footprint = {"encoding": "WKB", "geometry_types": [], "crs": crs}
 geoparquet = {"version": "1.1.0", "primary_column": "footprint", "columns": {"footprint": footprint}}
 schema = pa.schema([("id", pa.string()), ("year", pa.int32()), ("roof_type", pa.string()), ("volume", pa.float32()),

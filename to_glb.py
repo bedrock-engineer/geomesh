@@ -38,7 +38,7 @@ def textures_of(material):
 def read_geomesh(path):
     """The rows as dicts with an `id` and a `mesh` with its images, and the CRS as PROJJSON."""
     table = pq.read_table(path)
-    field = next(f for f in table.schema if (f.metadata or {}).get(b"ARROW:extension:name") == b"bedrock.geomesh")
+    field = next(f for f in table.schema if (f.metadata or {}).get(b"ARROW:extension:name") == b"geomesh.mesh")
     about = json.loads(field.metadata[b"ARROW:extension:metadata"])
     rows = [row for row in table.select(["id", field.name]).rename_columns(["id", "mesh"]).to_pylist() if row["mesh"]]
     if "images" in about:

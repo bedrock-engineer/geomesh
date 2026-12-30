@@ -21,7 +21,7 @@ primitive = pa.struct({"positions": pa.list_(xyz), "normals": pa.list_(xyz),
 geomesh = pa.struct({"matrix": pa.list_(pa.float64(), 16), "primitives": pa.list_(primitive)})
 
 field = pa.field("mesh", geomesh, metadata={
-    "ARROW:extension:name": "bedrock.geomesh",
+    "ARROW:extension:name": "geomesh.mesh",
     "ARROW:extension:metadata": json.dumps({"crs": CRS("EPSG:7415").to_json_dict()}),
 })
 mesh = {

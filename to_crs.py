@@ -23,7 +23,7 @@ source, target, crs = sys.argv[1:]
 crs = CRS(crs)
 table = pq.read_table(source)
 position = next(i for i, f in enumerate(table.schema)
-                if (f.metadata or {}).get(b"ARROW:extension:name") == b"bedrock.geomesh")
+                if (f.metadata or {}).get(b"ARROW:extension:name") == b"geomesh.mesh")
 field = table.schema.field(position)
 mesh = table[position].combine_chunks()
 column_major = mesh.field("matrix").flatten().to_numpy()

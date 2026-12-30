@@ -1,13 +1,13 @@
 ---
 title: Specification
-description: The fields of the bedrock.geomesh type for Arrow and Parquet, and the rules for them.
+description: The fields of the geomesh.mesh type for Arrow and Parquet, and the rules for them.
 ---
 
 **Version 0.1, a draft.** It can still change.
 
 ## The type
 
-The extension name is `bedrock.geomesh`. A mesh is a shape and a matrix that puts the shape in its place:
+The extension name is `geomesh.mesh`. A mesh is a shape and a matrix that puts the shape in its place:
 
 ```
 struct

@@ -1,6 +1,6 @@
 # geomesh
 
-The spec of the Arrow extension type `bedrock.geomesh`, for people who write or read 3D meshes with a CRS. There is no package. `docs/` is a Starlight website, and the spec is its page `docs/src/content/docs/spec.md`.
+The spec of the Arrow extension type `geomesh.mesh`, for people who write or read 3D meshes with a CRS. There is no package. `docs/` is a Starlight website, and the spec is its page `docs/src/content/docs/spec.md`.
 
 ## Checks
 
