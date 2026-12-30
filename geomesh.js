@@ -25,8 +25,15 @@ export async function readGeomesh(url, { mesh = "mesh", columns, filter, images 
 }
 
 async function readRows(url, options) {
-  const file = await asyncBufferFromUrl({ url });
+  const file = await asyncBufferFromUrl({ url, byteLength: await sizeOf(url) });
   return parquetReadObjects({ file, compressors, utf8: false, ...options }); // utf8: false keeps images as bytes
+}
+
+/** hyparquet's own way to get this gives the size of the zipped file on GitHub Pages, which is too small. */
+async function sizeOf(url) {
+  const { headers } = await fetch(url, { headers: { Range: "bytes=0-0" } });
+  const size = headers.get("Content-Range")?.split("/")[1]; // such as "bytes 0-0/1927045"
+  return size ? Number(size) : undefined; // hyparquet finds it when a server gives no ranges
 }
 
 function toUrl(bytes) {
