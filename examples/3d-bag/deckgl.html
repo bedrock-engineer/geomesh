@@ -10,6 +10,7 @@
 <script type="module">
   import { Ellipsoid } from "https://esm.sh/@math.gl/geospatial@4.1.0";
   import { mergeRows, readGeomesh } from "../../geomesh.js";
+  import { fetchTerrain } from "../terrain.js";
   import { COLUMNS, shareSelection, vertexColors } from "./bag.js";
 
   const {
@@ -21,6 +22,7 @@
   const terrain = new TerrainLayer({
     id: "terrain",
     elevationData: "https://tiles.mapterhorn.com/{z}/{x}/{y}.webp",
+    fetch: fetchTerrain,
     elevationDecoder: { rScaler: 256, gScaler: 1, bScaler: 1 / 256, offset: geoidHeight - 32768 },
     maxZoom: 14,
     operation: "terrain+draw", // the map is drawn on it
