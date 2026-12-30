@@ -1,0 +1,38 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>3D BAG in kijkdoos</title>
+<style>html, body, #viewer { height: 100%; margin: 0 }
+  #credits { background: #fffc; bottom: 0; font: 12px sans-serif; padding: 4px; position: fixed; right: 0 }</style>
+<div id="viewer"></div>
+<div id="credits"></div>
+<script type="module">
+  import { MAPTERHORN, OPENSTREETMAP, RD_NEW, Viewer } from "https://esm.sh/@bedrock-engineer/kijkdoos@0.1.0?bundle";
+  import { readGeomesh } from "../../geomesh.js";
+  import { COLUMNS, colorOf, shareSelection } from "./bag.js";
+
+  const [x, y, z] = [160_071.5, 384_156.5, 18.6];
+  const viewer = await Viewer.create(document.getElementById("viewer"), {
+    crs: RD_NEW,
+    center: [x, y, z],
+    geoidHeight: 43.92, // between NAP and the ellipsoid, here
+  });
+  viewer.on("credits", (credits) => (document.getElementById("credits").textContent = credits.join(" · ")));
+
+  // kijkdoos draws in a map projection, so it reads the table in RD New + NAP
+  const rows = await readGeomesh("bag.parquet", { columns: COLUMNS });
+  viewer.addModel({
+    parts: rows.flatMap(({ id, mesh }) =>
+      mesh.primitives.map(({ positions, indices }) => ({ id, positions, indices, matrix: mesh.matrix })),
+    ),
+  });
+  const byId = Object.fromEntries(rows.map((row) => [row.id, row]));
+  viewer.colorBy((id) => colorOf(byId[id]));
+  const select = shareSelection((id) => viewer.select(id ? [id] : []));
+  viewer.on("select", ([id]) => select(byId[id]));
+
+  viewer.lookFrom([x + 200, y - 550, z + 370], [x, y, z]);
+  viewer.setMap(OPENSTREETMAP);
+  viewer.setTerrain(MAPTERHORN);
+  window.viewer = viewer;
+  window.isReady = () => viewer.settled;
+</script>

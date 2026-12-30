@@ -1,0 +1,74 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>3D BAG in CesiumJS</title>
+<link rel="stylesheet" href="https://cesium.com/downloads/cesiumjs/releases/1.139.1/Build/Cesium/Widgets/widgets.css">
+<script src="https://cesium.com/downloads/cesiumjs/releases/1.139.1/Build/Cesium/Cesium.js"></script>
+<style>html, body, #viewer { height: 100%; margin: 0 }</style>
+<div id="viewer"></div>
+<script type="module">
+  import { readGeomesh } from "../../geomesh.js";
+  import { COLUMNS, colorOf, shareSelection } from "./bag.js";
+
+  const viewer = new Cesium.Viewer("viewer", {
+    terrain: new Cesium.Terrain(
+      Cesium.CesiumTerrainProvider.fromUrl("https://terrain.reearth.land/cesium-mesh/ellipsoid"),
+    ),
+    baseLayer: new Cesium.ImageryLayer(
+      new Cesium.OpenStreetMapImageryProvider({ url: "https://tile.openstreetmap.org/", maximumLevel: 19 }),
+    ),
+    animation: false, timeline: false, baseLayerPicker: false, geocoder: false, homeButton: false,
+    sceneModePicker: false, selectionIndicator: false, infoBox: false, navigationHelpButton: false, fullscreenButton: false,
+  });
+
+  viewer.clock.currentTime = Cesium.JulianDate.fromIso8601("2026-06-21T14:00:00+02:00"); // for the sun
+
+  const rows = await readGeomesh("bag-web.parquet", { columns: COLUMNS });
+  const parts = rows.flatMap((row) => row.mesh.primitives.map((primitive) => ({ row, primitive })));
+  const buildings = viewer.scene.primitives.add(
+    new Cesium.Primitive({
+      asynchronous: false,
+      appearance: new Cesium.PerInstanceColorAppearance({ translucent: false }),
+      geometryInstances: parts.map(toCesium),
+    }),
+  );
+
+  const select = shareSelection((id) => {
+    for (const part of parts) {
+      const color = Cesium.Color.fromCssColorString(colorOf(part.row, id));
+      buildings.getGeometryInstanceAttributes(part).color = Cesium.ColorGeometryInstanceAttribute.toValue(color);
+    }
+    viewer.scene.requestRender();
+  });
+  viewer.screenSpaceEventHandler.setInputAction(({ position }) => {
+    select(viewer.scene.pick(position)?.id?.row);
+  }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+
+  function toCesium(part) {
+    const { row, primitive: { positions, normals, indices } } = part;
+    const { Color, ColorGeometryInstanceAttribute, ComponentDatatype, GeometryAttribute } = Cesium;
+    return new Cesium.GeometryInstance({
+      id: part, // what a click gives back
+      modelMatrix: Cesium.Matrix4.fromArray(row.mesh.matrix),
+      attributes: { color: ColorGeometryInstanceAttribute.fromColor(Color.fromCssColorString(colorOf(row))) },
+      geometry: new Cesium.Geometry({
+        attributes: {
+          position: new GeometryAttribute({
+            componentDatatype: ComponentDatatype.DOUBLE, componentsPerAttribute: 3,
+            values: Float64Array.from(positions),
+          }),
+          normal: new GeometryAttribute({
+            componentDatatype: ComponentDatatype.FLOAT, componentsPerAttribute: 3, values: normals,
+          }),
+        },
+        indices,
+        boundingSphere: Cesium.BoundingSphere.fromVertices(positions),
+      }),
+    });
+  }
+
+  const middle = new Cesium.BoundingSphere(Cesium.Cartesian3.fromDegrees(5.46015, 51.44648, 63), 300);
+  const view = new Cesium.HeadingPitchRange(Cesium.Math.toRadians(-20), Cesium.Math.toRadians(-30), 750);
+  viewer.camera.viewBoundingSphere(middle, view);
+  viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
+  window.isReady = () => viewer.scene.globe.tilesLoaded;
+</script>

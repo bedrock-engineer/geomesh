@@ -29,6 +29,10 @@ struct
 
 The names and meanings come from [glTF](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html): `matrix` is that of a node, and `primitives` are those of a mesh, with one per material. glTF has no CRS, and that's what geomesh adds.
 
+There is one important difference with glTF. In a glTF file, nodes can be nested. The node of an antenna's dish can be a child of the node of its mount, for example, and then the matrix of the dish gives its position relative to the mount. To find out where the dish is, you need the matrix of the mount too.
+
+In a geomesh column, meshes are never nested. Each row of the table holds one mesh, and the `matrix` of that mesh gives its position in the CRS directly. If you filter the table and keep only the row with the dish, you can still draw the dish in the right place. To store which mesh belongs to which, add a separate column to the table, such as a `parent_id` column with the `id` of the mount in the row of the dish.
+
 The CRS is in the extension metadata, for the whole column, as in [GeoArrow](https://geoarrow.org/extension-types.html):
 
 ```json
@@ -59,9 +63,13 @@ The CRS is in the extension metadata, for the whole column, as in [GeoArrow](htt
 - A row without a mesh is null.
 - Two equal shapes should have exactly the same `primitives`. Then a viewer can draw them from one copy.
 
+**Your own data**
+
+- Don't add fields of your own to the geomesh struct. Put your own data about a mesh, such as the year a building was built, in another column of the same table.
+
 **Reading**
 
-- Find fields by name, and skip fields you don't know. A later version can then add some, such as texture coordinates.
+- Look up the fields of the geomesh struct by name, not by position. Ignore fields that you don't recognize instead of raising an error, because a later version of this spec may add fields, such as texture coordinates.
 - Accept every Arrow list type, such as `large_list`.
 
 ## Write one
@@ -121,6 +129,7 @@ For other tools, export it:
 ## Examples
 
 - [Telescope dish](https://bedrock-engineer.github.io/geomesh/examples/telescope-dish/): parts that turn by changing only their matrices ([source](https://github.com/bedrock-engineer/geomesh/tree/main/examples/telescope-dish))
+- [3D BAG](https://bedrock-engineer.github.io/geomesh/examples/3d-bag/): 2,315 buildings with a footprint, a geomesh and properties, to color and click ([source](https://github.com/bedrock-engineer/geomesh/tree/main/examples/3d-bag))
 
 ## Inspiration
 
