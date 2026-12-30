@@ -1,0 +1,59 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Telescope dish in deck.gl</title>
+<style>
+  html, body { height: 100%; margin: 0 }
+  #credits { background: #fffc; bottom: 0; font: 12px sans-serif; padding: 4px; position: fixed; right: 0 }
+</style>
+<div id="credits">Dish: NASA · Map: © OpenStreetMap contributors · Terrain: Mapterhorn</div>
+<script src="https://unpkg.com/deck.gl@10.0.0/dist.min.js"></script>
+<script type="module">
+  const {
+    AmbientLight, BitmapLayer, Deck, DirectionalLight, LightingEffect, MapView, TerrainLayer, Tile3DLayer,
+    TileLayer, _TerrainExtension: TerrainExtension,
+  } = deck;
+
+  const folder = new URLSearchParams(location.search).get("dish") ?? "parked";
+  const geoidHeight = 18.99; // 3D Tiles has heights above the ellipsoid, the terrain above sea level
+  const terrain = new TerrainLayer({
+    id: "terrain",
+    elevationData: "https://tiles.mapterhorn.com/{z}/{x}/{y}.webp",
+    elevationDecoder: { rScaler: 256, gScaler: 1, bScaler: 1 / 256, offset: geoidHeight - 32768 },
+    maxZoom: 14,
+    operation: "terrain+draw", // the map is drawn on it
+    color: [242, 239, 233],
+    material: false,
+  });
+  const map = new TileLayer({
+    id: "map",
+    data: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    maxZoom: 19,
+    zRange: [650, 700], // the ground here, to pick the right zoom level
+    extensions: [new TerrainExtension()],
+    renderSubLayers: ({ data, tile, ...props }) => {
+      const [[west, south], [east, north]] = tile.boundingBox;
+      return new BitmapLayer(props, { data: null, image: data, bounds: [west, south, east, north] });
+    },
+  });
+  const dish = new Tile3DLayer({
+    id: "dish",
+    data: new URL(`${folder}/tileset.json`, location.href).href,
+  });
+
+  const viewer = new Deck({
+    views: new MapView({ maxPitch: 85, farZMultiplier: 3 }),
+    initialViewState: {
+      longitude: 148.9819, latitude: -35.39847, position: [0, 0, 655 + geoidHeight + 15],
+      zoom: 18.6, pitch: 72, bearing: -20, maxPitch: 85,
+    },
+    controller: true,
+    layers: [terrain, map, dish],
+    effects: [
+      new LightingEffect({
+        ambient: new AmbientLight({ intensity: 1 }),
+        sun: new DirectionalLight({ direction: [0.6, 0.6, -1], intensity: 2.5 }),
+      }),
+    ],
+  });
+  window.isReady = () => viewer.props.layers.every((layer) => layer.isLoaded);
+</script>

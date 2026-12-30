@@ -1,29 +1,127 @@
-# TODO: name
+# geomesh
 
-TODO: what it does and for whom, in one or two sentences.
+A 3D mesh with a CRS, as a column type for Arrow and Parquet. One row holds one mesh: a building, a beam, a pile or a soil layer, next to its other properties.
 
-## Highlights
+[![The same telescope dish in CesiumJS, MapLibre, deck.gl and kijkdoos](examples/telescope-dish/viewers.webp)](https://bedrock-engineer.github.io/geomesh/examples/telescope-dish/)
 
-- ✨ TODO: the problem it solves
-- 🚀 TODO: what it makes easy
+_One geomesh file in [four viewers](https://bedrock-engineer.github.io/geomesh/examples/telescope-dish/). Map © OpenStreetMap contributors, terrain by Mapterhorn and Re:Earth._
 
-## Usage
+**Version 0.1, a draft.** It can still change.
 
-```sh
-TODO: the smallest example that shows a result
+## The type
+
+The extension name is `bedrock.geomesh`. A mesh is a shape and a matrix that puts the shape in its place:
+
+```
+struct
+  matrix        fixed_size_list<float64>[16]
+  primitives    list<struct>
+    positions     list<fixed_size_list<float32>[3]>
+    normals       list<fixed_size_list<float32>[3]>     may be null
+    indices       list<uint32>
+    material      struct                                may be null
+      name          string                              may be null
+      base_color    fixed_size_list<float32>[4]         may be null
+      metallic      float32                             may be null
+      roughness     float32                             may be null
+      double_sided  bool                                may be null
 ```
 
-## Installation
+The names and meanings come from [glTF](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html): `matrix` is that of a node, and `primitives` are those of a mesh, with one per material. glTF has no CRS, and that's what geomesh adds.
 
-```sh
-TODO: one command
+The CRS is in the extension metadata, for the whole column, as in [GeoArrow](https://geoarrow.org/extension-types.html):
+
+```json
+{"crs": { "type": "CompoundCRS", "name": "Amersfoort / RD New + NAP height", "...": "..." }}
 ```
+
+## Rules
+
+**Place**
+
+- `matrix` goes from the mesh's own coordinates to the CRS. Its 16 numbers are column by column, and the last row is 0, 0, 0, 1.
+- The result is always in the order east, north, up, also when the CRS officially starts with north. In a geocentric CRS it's X, Y, Z.
+- The mesh's own axes and unit are free, because the matrix handles them. Meters with y up are recommended, as in glTF.
+- Positions should stay close to zero, with the large numbers in the matrix. Up to 128 m from zero, a 32-bit number is precise to 0.01 mm. At 436 km, it's 3 cm.
+
+**CRS**
+
+- Write it as [PROJJSON](https://proj.org/en/stable/specifications/projjson.html).
+- It has three axes, and all three are lengths. A map grid with heights, a geocentric CRS and an engineering CRS are all fine. Longitude and latitude are not.
+- Something that isn't on earth, such as a machine part, gets an engineering CRS.
+- Without `crs`, the CRS is unknown.
+
+**Shape**
+
+- Every three `indices` make a triangle, counterclockwise when seen from outside. As in glTF, that flips when the matrix mirrors the mesh.
+- `normals` has one normal per position, or is null.
+- `base_color` is red, green, blue and alpha from 0 to 1, in linear color, not sRGB.
+- A row without a mesh is null.
+- Two equal shapes should have exactly the same `primitives`. Then a viewer can draw them from one copy.
+
+**Reading**
+
+- Find fields by name, and skip fields you don't know. A later version can then add some, such as texture coordinates.
+- Accept every Arrow list type, such as `large_list`.
+
+## Write one
+
+A triangle in Rotterdam, with nothing but PyArrow and pyproj:
+
+```python
+import json, pyarrow as pa, pyarrow.parquet as pq
+from pyproj import CRS
+
+xyz = pa.list_(pa.float32(), 3)
+material = pa.struct({"name": pa.string(), "base_color": pa.list_(pa.float32(), 4),
+                      "metallic": pa.float32(), "roughness": pa.float32(), "double_sided": pa.bool_()})
+primitive = pa.struct({"positions": pa.list_(xyz), "normals": pa.list_(xyz),
+                       "indices": pa.list_(pa.uint32()), "material": material})
+geomesh = pa.struct({"matrix": pa.list_(pa.float64(), 16), "primitives": pa.list_(primitive)})
+
+field = pa.field("mesh", geomesh, metadata={
+    "ARROW:extension:name": "bedrock.geomesh",
+    "ARROW:extension:metadata": json.dumps({"crs": CRS("EPSG:7415").to_json_dict()}),
+})
+mesh = {
+    "matrix": [1, 0, 0, 0,  0, 0, 1, 0,  0, -1, 0, 0,  93000, 436000, 5, 1],
+    "primitives": [{"positions": [[0, 0, 0], [10, 0, 0], [0, 10, 0]], "indices": [0, 1, 2],
+                    "material": {"name": "brick", "base_color": [0.4, 0.1, 0.05, 1]}}],
+}
+schema = pa.schema([("id", pa.string()), field])
+pq.write_table(pa.table({"id": ["a"], "mesh": pa.array([mesh], geomesh)}, schema=schema), "example.parquet")
+```
+
+## Read one
+
+```python
+import numpy as np, pyarrow.parquet as pq
+
+mesh = pq.read_table("example.parquet")["mesh"][0].as_py()
+M = np.reshape(mesh["matrix"], (4, 4)).T
+for p in mesh["primitives"]:
+    xyz = np.array(p["positions"]) @ M[:3, :3].T + M[:3, 3]  # east, north, up in the CRS
+```
+
+- **polars** keeps the type and the CRS, also when it writes the file again.
+- **DuckDB** reads all the fields, but drops the CRS when it writes Parquet.
+
+## Show one
+
+Two scripts to copy. Each starts with `uv run`:
+
+- [`to_glb.py`](https://github.com/bedrock-engineer/geomesh/blob/main/to_glb.py) writes one `.glb`, with a node per row.
+- [`to_3dtiles.py`](https://github.com/bedrock-engineer/geomesh/blob/main/to_3dtiles.py) adds a `tileset.json` that puts it on the earth, for CesiumJS, MapLibre, deck.gl and kijkdoos.
+
+## Examples
+
+- [Telescope dish](https://bedrock-engineer.github.io/geomesh/examples/telescope-dish/): parts that turn by changing only their matrices ([source](https://github.com/bedrock-engineer/geomesh/tree/main/examples/telescope-dish))
 
 ## Inspiration
 
-- TODO: a project or article, and what we took from it
-- [How to write a good README](https://github.com/banesullivan/README) by Bane Sullivan, for this README
+- [glTF](https://www.khronos.org/gltf/), for the shape, the matrix and the material
+- [GeoArrow](https://geoarrow.org), for the CRS in the metadata of the type
 
 ---
 
-Made by [Bedrock.engineer](https://bedrock.engineer). Questions or ideas? [Open an issue](https://github.com/bedrock-engineer/TODO/issues). Licensed under [Apache-2.0](LICENSE).
+Made by [Bedrock.engineer](https://bedrock.engineer). Questions or ideas? [Open an issue](https://github.com/bedrock-engineer/geomesh/issues). Licensed under [Apache-2.0](LICENSE).
