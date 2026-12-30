@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Telescope dish in CesiumJS</title>
+<link rel="stylesheet" href="https://cesium.com/downloads/cesiumjs/releases/1.139.1/Build/Cesium/Widgets/widgets.css">
+<script src="https://cesium.com/downloads/cesiumjs/releases/1.139.1/Build/Cesium/Cesium.js"></script>
+<style>html, body, #viewer { height: 100%; margin: 0 }</style>
+<div id="viewer"></div>
+<script type="module">
+  const folder = new URLSearchParams(location.search).get("dish") ?? "parked";
+  const viewer = new Cesium.Viewer("viewer", {
+    terrain: new Cesium.Terrain(
+      Cesium.CesiumTerrainProvider.fromUrl("https://terrain.reearth.land/cesium-mesh/ellipsoid"),
+    ),
+    baseLayer: new Cesium.ImageryLayer(
+      new Cesium.OpenStreetMapImageryProvider({ url: "https://tile.openstreetmap.org/", maximumLevel: 19 }),
+    ),
+    animation: false, timeline: false, baseLayerPicker: false, geocoder: false, homeButton: false,
+    sceneModePicker: false, navigationHelpButton: false, fullscreenButton: false,
+  });
+
+  viewer.clock.currentTime = Cesium.JulianDate.fromIso8601("2026-12-30T10:00:00+11:00"); // for the sun
+
+  const tileset = await Cesium.Cesium3DTileset.fromUrl(`${folder}/tileset.json`);
+  viewer.scene.primitives.add(tileset);
+
+  const view = new Cesium.HeadingPitchRange(Cesium.Math.toRadians(-20), Cesium.Math.toRadians(-15), 90);
+  viewer.camera.viewBoundingSphere(tileset.boundingSphere, view);
+  viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
+  window.isReady = () => tileset.tilesLoaded && viewer.scene.globe.tilesLoaded;
+</script>

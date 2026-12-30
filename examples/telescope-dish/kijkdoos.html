@@ -1,0 +1,35 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Telescope dish in kijkdoos</title>
+<style>html, body, #viewer { height: 100%; margin: 0 }
+  #credits { background: #fffc; bottom: 0; font: 12px sans-serif; padding: 4px; position: fixed; right: 0 }</style>
+<div id="viewer"></div>
+<div id="credits"></div>
+<script type="module">
+  import { MAPTERHORN, OPENSTREETMAP, Viewer } from "https://esm.sh/@bedrock-engineer/kijkdoos@0.1.0?bundle";
+
+  const parameters = new URLSearchParams(location.search);
+  const folder = parameters.get("dish") ?? "parked";
+  const [x, y, z] = [679982, 6080963, 655.4];
+  const viewer = await Viewer.create(document.getElementById("viewer"), {
+    crs: { code: "EPSG:7855", proj4: "+proj=utm +zone=55 +south +ellps=GRS80 +units=m +no_defs +type=crs" },
+    center: [x, y, z],
+    geoidHeight: 18.99, // between Australia's height datum and the ellipsoid, here
+  });
+  viewer.on("credits", (credits) => (document.getElementById("credits").textContent = credits.join(" · ")));
+  if (parameters.has("glb")) {
+    // The same model.glb without the tileset: parts keep their colors and can be selected
+    const glb = await (await fetch(`${folder}/model.glb`)).arrayBuffer();
+    const length = new DataView(glb).getUint32(12, true);
+    const { scenes } = JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, length)));
+    const { center } = scenes[0].extras; // to_glb.py keeps the place there
+    await viewer.addGlb(glb, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...center, 1]);
+  } else {
+    await viewer.addTiles({ url: new URL(`${folder}/tileset.json`, location.href).href, attribution: "Dish: NASA" });
+  }
+  viewer.lookFrom([x + 31, y - 85, z + 38], [x, y, z + 15]);
+  viewer.setMap(OPENSTREETMAP);
+  viewer.setTerrain(MAPTERHORN);
+  window.viewer = viewer;
+  window.isReady = () => viewer.settled;
+</script>
