@@ -94,7 +94,7 @@ schema = pa.schema([
     ("id", pa.string()),
     ("parent_id", pa.string()),
     pa.field("mesh", geomesh, metadata={
-        "ARROW:extension:name": "bedrock.geomesh",
+        "ARROW:extension:name": "geomesh.mesh",
         "ARROW:extension:metadata": json.dumps({"crs": MGA_AHD.to_json_dict(), "images": images.name}),
     }),
 ])

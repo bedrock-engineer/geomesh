@@ -1,0 +1,8 @@
+/* The pages with viewers have no "On this page" list, so the viewers can use its space. */
+html:not([data-has-toc]) {
+  --sl-content-width: 68rem;
+}
+
+html:not([data-has-toc]) .sl-markdown-content > :is(p, ul) {
+  max-width: 45rem;
+}

@@ -1,0 +1,81 @@
+---
+// One example in four viewers: a tab per viewer, and the code of the viewer that is open.
+import { Code } from "@astrojs/starlight/components";
+
+interface Props {
+  example: string;
+  code?: boolean;
+}
+
+const { example, code = true } = Astro.props;
+const VIEWERS = { cesium: "CesiumJS", maplibre: "MapLibre", deckgl: "deck.gl", kijkdoos: "kijkdoos" };
+const pages = import.meta.glob<string>("../../../examples/*/*.html", { query: "?raw", import: "default", eager: true });
+const folder = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/examples/${example}`;
+
+const viewers = Object.entries(VIEWERS).map(([page, name]) => ({
+  name,
+  url: `${folder}/${page}.html`,
+  source: pages[`../../../examples/${example}/${page}.html`].split('<script type="module">\n')[1]
+    .split("</script>")[0].replace(/^ {2}/gm, "").trimEnd(),
+}));
+---
+
+<geomesh-viewers class="not-content">
+  <div class="bar">
+    <div role="tablist" aria-label="Viewer">
+      {viewers.map(({ name, url }, i) => (
+        <button role="tab" type="button" aria-selected={String(i === 0)} data-url={url}>{name}</button>
+      ))}
+    </div>
+    <a href={`${folder}/all.html`}>All four side by side</a>
+  </div>
+  <iframe src={viewers[0].url} title={`${viewers[0].name}, showing this example`} allow="fullscreen"></iframe>
+  <div class="below"><slot /></div>
+  {code && viewers.map(({ name, source }, i) => (
+    <details hidden={i !== 0}>
+      <summary>The code for {name}</summary>
+      <Code code={source} lang="js" />
+    </details>
+  ))}
+</geomesh-viewers>
+
+<script>
+  class GeomeshViewers extends HTMLElement {
+    connectedCallback() {
+      const tabs = [...this.querySelectorAll<HTMLButtonElement>("[role=tab]")];
+      const codes = [...this.querySelectorAll("details")];
+      const frame = this.querySelector("iframe")!;
+      const open = (chosen: number) => {
+        tabs.forEach((tab, i) => tab.setAttribute("aria-selected", String(i === chosen)));
+        const wasOpen = codes.some((code) => !code.hidden && code.open);
+        codes.forEach((code, i) => {
+          code.hidden = i !== chosen;
+          code.open = wasOpen;
+        });
+        frame.src = tabs[chosen].dataset.url!;
+        frame.title = `${tabs[chosen].textContent}, showing this example`;
+      };
+      tabs.forEach((tab, i) => tab.addEventListener("click", () => open(i)));
+    }
+  }
+  customElements.define("geomesh-viewers", GeomeshViewers);
+</script>
+
+<style>
+  geomesh-viewers { display: block; margin-block: 1.5rem }
+  .bar { align-items: center; display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; justify-content: space-between }
+  .bar a { color: var(--sl-color-text-accent); font-size: var(--sl-text-sm) }
+  [role="tablist"] { display: flex; flex-wrap: wrap }
+  [role="tab"] {
+    background: none; border: 0; border-bottom: 2px solid transparent; color: var(--sl-color-gray-3); cursor: pointer;
+    font: inherit; padding: 0.4rem 0.8rem;
+  }
+  [role="tab"]:hover { color: var(--sl-color-white) }
+  [role="tab"][aria-selected="true"] {
+    border-color: var(--sl-color-text-accent); color: var(--sl-color-white); font-weight: 600;
+  }
+  iframe { background: var(--sl-color-gray-6); border: 1px solid var(--sl-color-hairline); display: block; height: min(60vh, 40rem); width: 100% }
+  .below { font-size: var(--sl-text-sm); margin-block: 0.75rem }
+  summary { cursor: pointer; padding-block: 0.25rem }
+  details :global(pre) { max-height: 32rem }
+</style>

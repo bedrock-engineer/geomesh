@@ -1,0 +1,41 @@
+---
+// 3D BAG in the viewers, with the row of the building you click.
+import { PERIODS } from "../../../examples/3d-bag/bag.js";
+import Viewers from "./Viewers.astro";
+
+const { code } = Astro.props;
+---
+
+<Viewers example="3d-bag" code={code}>
+  <p class="legend">
+    Year built: {PERIODS.map(({ name, color }) => <span style={`border-color: ${color}`}>{name}</span>)}
+  </p>
+  <table>
+    <thead><tr><th>id</th><th>year</th><th>roof_type</th><th>volume</th><th>mesh</th></tr></thead>
+    <tbody><tr data-row><td colspan="5">Click a building to see its row of the table.</td></tr></tbody>
+  </table>
+</Viewers>
+
+<script>
+  addEventListener("message", ({ data }) => {
+    if (data.select === undefined) return;
+    const { year, roof_type, volume } = data.row;
+    const cells = [data.select, year, roof_type, `${Math.round(volume)} m³`, "geomesh"];
+    const made = (text: string, span = 1) => {
+      const cell = document.createElement("td");
+      cell.textContent = text;
+      cell.colSpan = span;
+      return cell;
+    };
+    document.querySelector("[data-row]")!.replaceChildren(
+      ...(data.select ? cells.map((text) => made(text)) : [made("Click a building to see its row of the table.", 5)]),
+    );
+  });
+</script>
+
+<style>
+  .legend span { border-left: 1em solid; display: inline-block; line-height: 1.2; margin-right: 1em; padding-left: 0.4em }
+  table { border-collapse: collapse; margin-top: 0.75rem; width: 100%; display: block; overflow-x: auto }
+  table :global(:is(th, td)) { border-bottom: 1px solid var(--sl-color-hairline); padding: 0.35rem 1rem 0.35rem 0; text-align: left; white-space: nowrap }
+  th { font-family: var(--sl-font-mono); font-weight: 400 }
+</style>

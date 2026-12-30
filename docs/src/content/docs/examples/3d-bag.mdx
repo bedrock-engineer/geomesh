@@ -1,0 +1,34 @@
+---
+title: 3D BAG buildings
+description: 2,315 buildings in Eindhoven with a footprint, a geomesh and properties, to color and click.
+tableOfContents: false
+---
+
+import Buildings from "../../../components/Buildings.astro";
+
+Each building in this 1 km² around Sixty5 in Eindhoven is a row of a table, with a footprint, a geomesh and properties. The page reads that table from Parquet.
+
+<Buildings />
+
+The source is the [3D BAG](https://docs.3dbag.nl/en/copyright) by 3D geoinformation research group and 3DGI (CC BY 4.0), from the national [CityParquet](https://cityparquet.open3d.city) file.
+
+## How the viewers draw it
+
+Viewers are slow when they draw thousands of small meshes one by one. So every page merges the meshes of all 2,315 buildings into one large mesh. The four pages differ in which code does the merging, and in how they find the table row of the building you click:
+
+| Viewer | Code that merges the meshes | Code that finds the clicked building |
+| --- | --- | --- |
+| CesiumJS | CesiumJS, in a `Primitive` | CesiumJS, with `scene.pick` |
+| MapLibre | `mergeRows` in [`geomesh.js`](https://github.com/bedrock-engineer/geomesh/blob/main/geomesh.js) | three.js, with a `Raycaster` |
+| deck.gl | `mergeRows` in [`geomesh.js`](https://github.com/bedrock-engineer/geomesh/blob/main/geomesh.js) | `rowAt` in [`deckgl.html`](https://github.com/bedrock-engineer/geomesh/blob/main/examples/3d-bag/deckgl.html), because deck.gl can only tell that you clicked the merged mesh |
+| kijkdoos | kijkdoos, in `addModel` | kijkdoos, with its `select` event |
+
+## Make the tables yourself
+
+```sh
+uv run convert.py bag.parquet
+uv run ../../to_crs.py bag.parquet bag-web.parquet EPSG:4978
+python -m http.server --directory ../..
+```
+
+`bag.parquet` is in RD New with NAP heights, and `bag-web.parquet` has the same meshes in earth-centered coordinates. For that, `to_crs.py` needs PROJ's grids for the Netherlands: run `pyproj sync --source-id nl_nsgi` once. The footprint makes both files normal GeoParquet.
