@@ -1,0 +1,27 @@
+---
+// The telescope dish in the viewers, with sliders that turn it.
+import Viewers from "./Viewers.astro";
+---
+
+<Viewers example="telescope-dish">
+  <div data-dish>
+    <label>Azimuth <input name="azimuth" type="range" min="0" max="360" value="60" /></label>
+    <label>Elevation <input name="elevation" type="range" min="10" max="90" value="35" /></label>
+  </div>
+</Viewers>
+
+<script>
+  const sliders = document.querySelector("[data-dish]")!;
+  const turn = () => {
+    const angle = (name: string) => sliders.querySelector<HTMLInputElement>(`[name=${name}]`)!.valueAsNumber;
+    sliders.closest("geomesh-viewers")!.querySelector("iframe")!.contentWindow!
+      .postMessage({ azimuth: angle("azimuth"), elevation: angle("elevation") });
+  };
+  sliders.addEventListener("change", turn);
+  addEventListener("message", ({ data }) => data === "ready" && turn()); // the viewer has the dish now
+</script>
+
+<style>
+  div { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem }
+  label { align-items: center; display: flex; gap: 0.5rem }
+</style>

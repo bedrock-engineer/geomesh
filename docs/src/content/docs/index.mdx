@@ -1,0 +1,28 @@
+---
+title: geomesh
+description: A 3D mesh with a CRS, as a column type for Arrow and Parquet.
+tableOfContents: false
+---
+
+import { CardGrid, LinkCard } from "@astrojs/starlight/components";
+import Buildings from "../../components/Buildings.astro";
+
+A geomesh is a 3D mesh with a CRS, as a column type for Arrow and Parquet. One row of a table holds one mesh: a building, a beam, a pile or a soil layer, next to its other properties.
+
+<Buildings code={false} />
+
+_2,315 buildings in Eindhoven, read from one Parquet file. Buildings: [3DBAG by 3D geoinformation research group and 3DGI](https://docs.3dbag.nl/en/copyright) (CC BY 4.0)._
+
+<CardGrid>
+  <LinkCard title="Specification" href="/geomesh/spec/" description="The fields of the type, and the rules for them. Version 0.1, a draft." />
+  <LinkCard title="Write and read" href="/geomesh/use/write-and-read/" description="A geomesh in Python, with only PyArrow and pyproj." />
+  <LinkCard title="Show in a web page" href="/geomesh/use/show-in-a-web-page/" description="In CesiumJS, MapLibre, deck.gl or kijkdoos." />
+  <LinkCard title="Telescope dish" href="/geomesh/examples/telescope-dish/" description="Textures, and parts that turn." />
+</CardGrid>
+
+## Inspiration
+
+- [glTF](https://www.khronos.org/gltf/), for the shape, the matrix and the material
+- [GeoArrow](https://geoarrow.org), for the CRS in the metadata of the type
+
+Made by [Bedrock.engineer](https://bedrock.engineer). Questions or ideas? [Open an issue](https://github.com/bedrock-engineer/geomesh/issues).
