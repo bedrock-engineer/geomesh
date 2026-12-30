@@ -5,10 +5,19 @@ NASA's 34 m Deep Space Network antenna near Canberra, from [MapLibre's example](
 ```sh
 curl --remote-name-all https://maplibre.org/maplibre-gl-js/docs/assets/34M_17/34M_17.{gltf,bin}
 uv run convert.py 34M_17.gltf dish.parquet
-uv run turn.py dish.parquet turned.parquet --azimuth 60 --elevation 35
-uv run ../../to_3dtiles.py dish.parquet parked
-uv run ../../to_3dtiles.py turned.parquet turned
-python -m http.server
+uv run ../../to_crs.py dish.parquet dish-web.parquet EPSG:4978
+python -m http.server --directory ../..
 ```
 
-`dish.parquet` has a row per part, with its `parent_id`. `turn.py` moves the azimuth and elevation parts and all that is mounted on them. It changes only their matrices. `to_3dtiles.py` needs PROJ's grid for Australian heights: run `pyproj sync --file au_ga_AUSGeoid2020_20180201.tif` once.
+`dish.parquet` has a row per part, with its `parent_id`, in Australia's own CRS with heights. `dish-web.parquet` is the same table in earth-centered coordinates. For that, `to_crs.py` needs PROJ's grid for Australian heights: run `pyproj sync --file au_ga_AUSGeoid2020_20180201.tif` once.
+
+Every page reads a table with [`geomesh.js`](../../geomesh.js) and gives the matrices to its viewer:
+
+| Viewer | Reads | Draws with | Matrix |
+| --- | --- | --- | --- |
+| CesiumJS | `dish-web.parquet` | `Primitive` | as it is |
+| MapLibre | `dish-web.parquet` | three.js, through `maplibre-gl-three` | as it is |
+| deck.gl | `dish-web.parquet` | `SimpleMeshLayer` | times one matrix, to meters around a point |
+| kijkdoos | `dish.parquet` | `addModel` | as it is |
+
+[`dish.js`](dish.js) turns the azimuth and elevation parts and all that is mounted on them. It changes only their matrices.

@@ -24,9 +24,10 @@
 <script type="module">
   import { Map } from "maplibre-gl";
   import { ThreeDManager } from "maplibre-gl-three";
-  import { AmbientLight, DirectionalLight } from "three";
+  import * as THREE from "three";
+  import { readGeomesh } from "../../geomesh.js";
+  import { pointDish } from "./dish.js";
 
-  const folder = new URLSearchParams(location.search).get("dish") ?? "parked";
   const dish = [148.9819, -35.39847];
   const map = new Map({
     container: "map",
@@ -60,12 +61,35 @@
     map.addLayer(layer);
 
     const place = manager.getEcefMatrix({ point: dish, height: 0 });
-    const sun = new DirectionalLight(0xffffff, 2.5);
+    const sun = new THREE.DirectionalLight(0xffffff, 2.5);
     sun.position.set(-60, 100, 60).applyMatrix4(place); // metres to the east, up, and to the south
     sun.target.position.setFromMatrixPosition(place);
-    layer.three.getScene().add(sun, sun.target, new AmbientLight(0xffffff, 0.8));
+    layer.three.getScene().add(sun, sun.target, new THREE.AmbientLight(0xffffff, 0.8));
 
-    await layer.load3dTiles({ tilesetUrl: new URL(`${folder}/tileset.json`, location.href).href });
+    const rows = await readGeomesh("dish-web.parquet");
+    const parts = rows.map((row) => new THREE.Group().add(...row.mesh.primitives.map(toThree)));
+    parts.forEach((part) => (part.matrixAutoUpdate = false));
+    layer.three.getScene().add(...parts);
+    pointDish(rows, (matrices) => {
+      matrices.forEach((matrix, i) => {
+        parts[i].matrix.fromArray(matrix);
+        parts[i].matrixWorldNeedsUpdate = true;
+      });
+      map.triggerRepaint();
+    });
     window.isReady = () => map.areTilesLoaded();
   });
+
+  function toThree({ positions, normals, indices, material }) {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
+    geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+    const [r, g, b, alpha] = material?.base_color ?? [1, 1, 1, 1];
+    const color = new THREE.Color(r, g, b);
+    return new THREE.Mesh(
+      geometry,
+      new THREE.MeshStandardMaterial({ color, opacity: alpha, transparent: alpha < 1 }),
+    );
+  }
 </script>

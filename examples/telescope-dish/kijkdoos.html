@@ -7,9 +7,9 @@
 <div id="credits"></div>
 <script type="module">
   import { MAPTERHORN, OPENSTREETMAP, Viewer } from "https://esm.sh/@bedrock-engineer/kijkdoos@0.1.0?bundle";
+  import { readGeomesh } from "../../geomesh.js";
+  import { pointDish } from "./dish.js";
 
-  const parameters = new URLSearchParams(location.search);
-  const folder = parameters.get("dish") ?? "parked";
   const [x, y, z] = [679982, 6080963, 655.4];
   const viewer = await Viewer.create(document.getElementById("viewer"), {
     crs: { code: "EPSG:7855", proj4: "+proj=utm +zone=55 +south +ellps=GRS80 +units=m +no_defs +type=crs" },
@@ -17,16 +17,29 @@
     geoidHeight: 18.99, // between Australia's height datum and the ellipsoid, here
   });
   viewer.on("credits", (credits) => (document.getElementById("credits").textContent = credits.join(" · ")));
-  if (parameters.has("glb")) {
-    // The same model.glb without the tileset: parts keep their colors and can be selected
-    const glb = await (await fetch(`${folder}/model.glb`)).arrayBuffer();
-    const length = new DataView(glb).getUint32(12, true);
-    const { scenes } = JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, length)));
-    const { center } = scenes[0].extras; // to_glb.py keeps the place there
-    await viewer.addGlb(glb, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...center, 1]);
-  } else {
-    await viewer.addTiles({ url: new URL(`${folder}/tileset.json`, location.href).href, attribution: "Dish: NASA" });
+
+  // kijkdoos draws in a map projection, so it reads the table in Australia's own CRS
+  const rows = await readGeomesh("dish.parquet");
+  let model;
+  pointDish(rows, (matrices) => {
+    if (model) {
+      viewer.instance.remove(model.mesh); // kijkdoos can't move or remove a model itself yet
+      viewer.models.length = 0;
+      model.dispose();
+    }
+    model = viewer.addModel({
+      parts: rows.flatMap(({ id, mesh }, i) =>
+        mesh.primitives.map(({ positions, indices, material }) => ({
+          id, positions, indices, matrix: matrices[i], color: toHex(material?.base_color ?? [1, 1, 1]),
+        })),
+      ),
+    });
+  });
+
+  function toHex(color) {
+    return color.slice(0, 3).reduce((hex, value) => 256 * hex + Math.round(255 * value ** (1 / 2.2)), 0);
   }
+
   viewer.lookFrom([x + 31, y - 85, z + 38], [x, y, z + 15]);
   viewer.setMap(OPENSTREETMAP);
   viewer.setTerrain(MAPTERHORN);
