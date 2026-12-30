@@ -108,10 +108,15 @@ for p in mesh["primitives"]:
 
 ## Show one
 
-Two scripts to copy. Each starts with `uv run`:
+A web page can read the table itself. Copy these two files:
+
+- [`to_crs.py`](https://github.com/bedrock-engineer/geomesh/blob/main/to_crs.py) moves the table to EPSG:4978, which is earth-centered. The page then needs no CRS library.
+- [`geomesh.js`](https://github.com/bedrock-engineer/geomesh/blob/main/geomesh.js) reads the rows into arrays that CesiumJS, MapLibre, deck.gl and kijkdoos can draw.
+
+For other tools, export it:
 
 - [`to_glb.py`](https://github.com/bedrock-engineer/geomesh/blob/main/to_glb.py) writes one `.glb`, with a node per row.
-- [`to_3dtiles.py`](https://github.com/bedrock-engineer/geomesh/blob/main/to_3dtiles.py) adds a `tileset.json` that puts it on the earth, for CesiumJS, MapLibre, deck.gl and kijkdoos.
+- [`to_3dtiles.py`](https://github.com/bedrock-engineer/geomesh/blob/main/to_3dtiles.py) adds a `tileset.json` that puts it on the earth.
 
 ## Examples
 

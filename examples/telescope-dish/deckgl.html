@@ -8,13 +8,16 @@
 <div id="credits">Dish: NASA · Map: © OpenStreetMap contributors · Terrain: Mapterhorn</div>
 <script src="https://unpkg.com/deck.gl@10.0.0/dist.min.js"></script>
 <script type="module">
+  import { Ellipsoid } from "https://esm.sh/@math.gl/geospatial@4.1.0";
+  import { readGeomesh } from "../../geomesh.js";
+  import { multiply, pointDish } from "./dish.js";
+
   const {
-    AmbientLight, BitmapLayer, Deck, DirectionalLight, LightingEffect, MapView, TerrainLayer, Tile3DLayer,
+    AmbientLight, BitmapLayer, Deck, DirectionalLight, LightingEffect, MapView, SimpleMeshLayer, TerrainLayer,
     TileLayer, _TerrainExtension: TerrainExtension,
   } = deck;
 
-  const folder = new URLSearchParams(location.search).get("dish") ?? "parked";
-  const geoidHeight = 18.99; // 3D Tiles has heights above the ellipsoid, the terrain above sea level
+  const geoidHeight = 18.99; // the table has heights above the ellipsoid, the terrain above sea level
   const terrain = new TerrainLayer({
     id: "terrain",
     elevationData: "https://tiles.mapterhorn.com/{z}/{x}/{y}.webp",
@@ -35,11 +38,6 @@
       return new BitmapLayer(props, { data: null, image: data, bounds: [west, south, east, north] });
     },
   });
-  const dish = new Tile3DLayer({
-    id: "dish",
-    data: new URL(`${folder}/tileset.json`, location.href).href,
-  });
-
   const viewer = new Deck({
     views: new MapView({ maxPitch: 85, farZMultiplier: 3 }),
     initialViewState: {
@@ -47,7 +45,7 @@
       zoom: 18.6, pitch: 72, bearing: -20, maxPitch: 85,
     },
     controller: true,
-    layers: [terrain, map, dish],
+    layers: [terrain, map],
     effects: [
       new LightingEffect({
         ambient: new AmbientLight({ intensity: 1 }),
@@ -55,5 +53,39 @@
       }),
     ],
   });
+
+  // deck.gl wants meters to the east, north and up of a point
+  const origin = [148.9819, -35.39847, 655 + geoidHeight];
+  const toLocal = Ellipsoid.WGS84.eastNorthUpToFixedFrame(Ellipsoid.WGS84.cartographicToCartesian(origin)).invert();
+  const rows = await readGeomesh("dish-web.parquet");
+  const shapes = rows.map((row) => row.mesh.primitives.map(toDeck));
+  pointDish(rows, (matrices) => {
+    const parts = matrices.flatMap((matrix, i) =>
+      shapes[i].map(
+        (shape, k) =>
+          new SimpleMeshLayer({
+            id: `${rows[i].id}-${k}`,
+            ...shape,
+            data: [multiply(toLocal, matrix)],
+            getPosition: [0, 0, 0],
+            getTransformMatrix: (matrix) => matrix,
+            coordinateSystem: "meter-offsets",
+            coordinateOrigin: origin,
+          }),
+      ),
+    );
+    viewer.setProps({ layers: [terrain, map, ...parts] });
+  });
+
+  function toDeck({ positions, normals, indices, material }) {
+    const color = material?.base_color ?? [1, 1, 1, 1];
+    return {
+      mesh: {
+        attributes: { positions: { value: positions, size: 3 }, normals: { value: normals, size: 3 } },
+        indices: { value: indices, size: 1 },
+      },
+      getColor: color.map((value, i) => 255 * (i === 3 ? value : value ** (1 / 2.2))),
+    };
+  }
   window.isReady = () => viewer.props.layers.every((layer) => layer.isLoaded);
 </script>
