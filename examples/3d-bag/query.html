@@ -1,0 +1,33 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Query the 3D BAG CityParquet</title>
+<style>body { background: white; font: 14px sans-serif; margin: 0 } p { padding: 1em; margin: 0 }</style>
+<div id="table"><p>Reading the file. This takes about 10 seconds.</p></div>
+<script>
+  addEventListener("unhandledrejection", ({ reason }) => {
+    document.querySelector("#table p").textContent = `That didn't work: ${reason.message}`;
+  });
+</script>
+<script type="module">
+  import * as duckdb from "https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@1.33.1-dev57.0/+esm";
+  import { Coordinator, wasmConnector } from "https://esm.sh/@uwdata/mosaic-core@~0.18.0";
+  import { datatable } from "https://esm.sh/jsr/@manzt/quak@0.3.5";
+
+  const files = await duckdb.selectBundle(duckdb.getJsDelivrBundles());
+  const worker = await duckdb.createWorker(files.mainWorker);
+  const db = new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), worker);
+  await db.instantiate(files.mainModule);
+  await db.open({ filesystem: { forceFullHTTPReads: false } }); // the file is 14 GB, so read only parts of it
+
+  const coordinator = new Coordinator(wasmConnector({ duckdb: db }));
+  await coordinator.exec(`
+    CREATE TABLE buildings AS
+    SELECT id, oorspronkelijkbouwjaar AS year, b3_dak_type AS roof_type, b3_volume_lod22 AS volume
+    FROM 'https://cityparquet.open3d.city/data/3dbag/building.parquet'
+    WHERE object_type = 'Building'
+      AND bbox.xmax > 159572 AND bbox.xmin < 160572  -- meters in RD New
+      AND bbox.ymax > 383657 AND bbox.ymin < 384657
+  `);
+  const table = await datatable("buildings", { coordinator, height: 380 });
+  document.querySelector("#table").replaceChildren(table.node());
+</script>

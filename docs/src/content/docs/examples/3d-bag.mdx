@@ -5,12 +5,19 @@ tableOfContents: false
 ---
 
 import Buildings from "../../../components/Buildings.astro";
+import Query from "../../../components/Query.astro";
 
 Each building in this 1 km² around Sixty5 in Eindhoven is a row of a table, with a footprint, a geomesh and properties. The page reads that table from Parquet.
 
 <Buildings />
 
 The source is the [3D BAG](https://docs.3dbag.nl/en/copyright) by 3D geoinformation research group and 3DGI (CC BY 4.0), from the national [CityParquet](https://cityparquet.open3d.city) file.
+
+## Query the source
+
+The CityParquet file holds all buildings in the Netherlands and is 14 GB. Your browser can still query it with [DuckDB](https://duckdb.org/docs/stable/clients/wasm/overview), because DuckDB reads only the parts of the file that it needs. This query finds the 2,315 buildings of this example. The table is [quak](https://github.com/manzt/quak): click the arrows next to a column name to sort, and click a roof type or drag over a chart to filter.
+
+<Query />
 
 ## How the viewers draw it
 
